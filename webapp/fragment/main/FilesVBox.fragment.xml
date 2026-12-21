@@ -2,50 +2,46 @@
     <VBox renderType="Div" class="sapUiResponsiveMargin">
 <!--         <MessageStrip text="{i18n>mainMessage1}" type="Success" showIcon="false" class="sapUiTinyMargin" /> -->
         <Panel id="mainPanel" expandable="true" expanded="true" headerText="{i18n>mainTabTitle}" width="auto" expand="onMainPanelExpand" busy="{= ${main>/busy}}">
-            <OverflowToolbar>
+            <!-- Filters: wrap on several lines so that every filter (and the date) stays visible -->
+            <FlexBox wrap="Wrap" alignItems="Center" class="sapUiTinyMarginBottom">
                 <!-- Process type(s) selection -->
-                <Label id="processTypeComboBoxLabel" labelFor="processTypeComboBox" text="{i18n>searchProcessTypeTxt}" tooltip="{i18n>searchProcessTypeTxt}" wrapping="true" visible="{= ${main>/FilesTableItems}.length > 0 ? true : false}"/>
-                <MultiComboBox id="processTypeComboBox" tooltip="{i18n>searchProcessTypeTxt}" placeholder="{i18n>select}" width="auto" selectionChange="onProcessTypeComboBox" 
-                    items="{main>/fileProcessTypeFilterList}" busy="{= ${main>/isFilesTableLoading}}" visible="{= ${main>/FilesTableItems}.length > 0 ? true : false}">
+                <Label id="processTypeComboBoxLabel" labelFor="processTypeComboBox" text="{i18n>searchProcessTypeTxt}" tooltip="{i18n>searchProcessTypeTxt}" visible="{= ${main>/FilesTableItems}.length > 0 ? true : false}" class="sapUiSmallMarginEnd"/>
+                <MultiComboBox id="processTypeComboBox" tooltip="{i18n>searchProcessTypeTxt}" placeholder="{i18n>select}" width="14rem" selectionChange="onProcessTypeComboBox"
+                    items="{main>/fileProcessTypeFilterList}" busy="{= ${main>/isFilesTableLoading}}" visible="{= ${main>/FilesTableItems}.length > 0 ? true : false}" class="sapUiMediumMarginEnd">
                     <items>
                         <core:Item key="{main>ProcessType}" text="{main>ProcessType}" />
                     </items>
                 </MultiComboBox>
-                <!-- File type(s) selection -->
-                <Label id="fileTypeComboBoxLabel" labelFor="fileTypeComboBox" text="{i18n>searchFileTypeTxt}" tooltip="{i18n>searchFileTypeTxt}" wrapping="true" visible="{= ${main>/FilesTableItems}.length > 0 ? true : false}"/>
-                <MultiComboBox id="fileTypeComboBox" tooltip="{i18n>searchFileTypeTxt}" placeholder="{i18n>select}" width="auto" selectionChange="onTypeComboBox" 
-                    items="{main>/fileTypeFilterList}" busy="{= ${main>/isFilesTableLoading}}" visible="{= ${main>/FilesTableItems}.length > 0 ? true : false}">
+                <!-- File type(s) selection (hidden on purpose) -->
+                <Label id="fileTypeComboBoxLabel" labelFor="fileTypeComboBox" text="{i18n>searchFileTypeTxt}" tooltip="{i18n>searchFileTypeTxt}" visible="false" class="sapUiSmallMarginEnd"/>
+                <MultiComboBox id="fileTypeComboBox" tooltip="{i18n>searchFileTypeTxt}" placeholder="{i18n>select}" width="10rem" selectionChange="onTypeComboBox"
+                    items="{main>/fileTypeFilterList}" busy="{= ${main>/isFilesTableLoading}}" visible="false" class="sapUiMediumMarginEnd">
                     <items>
                         <core:Item key="{main>Type}" text="{main>Type}" />
                     </items>
-                </MultiComboBox>     
+                </MultiComboBox>
+                <!-- Mode selection (TPY / PRD / POST) -->
+                <Label id="modeComboBoxLabel" labelFor="modeComboBox" text="{i18n>fileModeTxt}" tooltip="{i18n>fileModeTxt}" visible="{= ${main>/FilesTableItems}.length > 0 ? true : false}" class="sapUiSmallMarginEnd"/>
+                <MultiComboBox id="modeComboBox" tooltip="{i18n>fileModeTxt}" placeholder="{i18n>select}" width="9rem" selectionChange="onModeComboBox"
+                    items="{main>/fileModeFilterList}" busy="{= ${main>/isFilesTableLoading}}" visible="{= ${main>/FilesTableItems}.length > 0 ? true : false}" class="sapUiMediumMarginEnd">
+                    <items>
+                        <core:Item key="{main>Mode}" text="{main>Mode}" />
+                    </items>
+                </MultiComboBox>
                 <!-- File name search field -->
-                <SearchField width="20%" placeholder="{i18n>fileNameTxt}" liveChange="onSearchFile">
-                    <layoutData>
-                        <OverflowToolbarLayoutData
-                            shrinkable="true"
-                            minWidth = "100px"/>
-                    </layoutData>
-                </SearchField>                           
-                <ToolbarSpacer />
-                <core:InvisibleText id="mainDatePickerAccLabel" text="{i18n>showFileListFrom}" />
+                <SearchField width="16rem" placeholder="{i18n>fileNameTxt}" liveChange="onSearchFile" class="sapUiMediumMarginEnd"/>
+                <!-- Flexible spacer: pushes the date and the refresh button to the right -->
+                <HBox>
+                    <layoutData><FlexItemData growFactor="1"/></layoutData>
+                </HBox>
                 <!-- Show files as of -->
-                <Label labelFor="FilesListDatePicker" text="{i18n>showFrom}" tooltip="{i18n>showFrom}" wrapping="true" >
-                    <layoutData> 
-                        <!-- All controls with the same group number overflow together -->
-                        <OverflowToolbarLayoutData group="9"/>
-                    </layoutData>
-                </Label>
-                <DatePicker id="FilesListDatePicker" width="auto" dateValue="{main>/defaultStartDate}" change="onDateChangedFileList" tooltip="{i18n>showFileListFrom}"
-                    busyIndicatorDelay="0" ariaLabelledBy="DatePickerAccLabel" >
-                    <layoutData> 
-                        <!-- All controls with the same group number overflow together -->
-                        <OverflowToolbarLayoutData priority="Low" group="9"/>
-                    </layoutData>
-                </DatePicker>
+                <core:InvisibleText id="mainDatePickerAccLabel" text="{i18n>showFileListFrom}" />
+                <Label labelFor="FilesListDatePicker" text="{i18n>showFrom}" tooltip="{i18n>showFrom}" class="sapUiSmallMarginEnd"/>
+                <DatePicker id="FilesListDatePicker" width="10rem" dateValue="{main>/defaultStartDate}" change="onDateChangedFileList" tooltip="{i18n>showFileListFrom}"
+                    busyIndicatorDelay="0" ariaLabelledBy="DatePickerAccLabel" class="sapUiMediumMarginEnd"/>
                 <!-- Refresh the file list (global busy) -->
                 <Button id="refreshBtn" icon="sap-icon://refresh" press="onRefreshPress" type="Transparent" tooltip="{i18n>refreshTxt}" enabled="{= !${main>/busy}}"/>
-            </OverflowToolbar>
+            </FlexBox>
             <!-- File list table -->
             <Table id="FilesTable" fixedLayout="true" inset="false" items="{main>/FilesTableItems}" noDataText="{i18n>noFileDataTable}" busy="{= ${main>/isFilesTableLoading}}"
                 growing="true" growingThreshold="50" growingScrollToLoad="false" visible="true" includeItemInSelection="true" class="sapUiTinyMarginTop sapUiTinyMarginEnd">
@@ -66,6 +62,10 @@
                     <Column id="fileNameCol">
                         <Text id="fileNameTxt" text="{i18n>fileNameTxt}" tooltip="{i18n>fileNameTxt}"/>
                     </Column>    
+                    <!-- Mode (TPY / PRD / POST) -->
+                    <Column id="fileModeCol" width="8%">
+                        <Text id="fileModeTxt" text="{i18n>fileModeTxt}" tooltip="{i18n>fileModeTxt}"/>
+                    </Column>
                     <!-- File Type -->
                     <Column id="fileTypeCol" width="10%">
                         <Text id="fileTypeTxt" text="{i18n>fileTypeTxt}" tooltip="{i18n>fileTypeTxt}"/>
@@ -87,7 +87,9 @@
                             <ObjectAttribute id="dateCell" tooltip="{i18n>dateTxt}" 
                                 text="{parts:[ {path:'main>StartDate', type: 'sap.ui.model.odata.type.DateTime',  formatOptions: { pattern: 'yyyy/MM/dd HH:mm:ss' }}]}" class="sapMTableContentMargin"/> 
                             <!-- File Name -->
-                            <ObjectAttribute id="fileNameCell" text="{main>FileName}" tooltip="{i18n>fileNameTxt}" class="sapMTableContentMargin" />
+                            <ObjectAttribute id="fileNameCell" text="{main>DisplayName}" tooltip="{i18n>fileNameTxt}" class="sapMTableContentMargin" />
+                            <!-- Mode -->
+                            <ObjectAttribute id="fileModeCell" text="{main>Mode}" tooltip="{i18n>fileModeTxt}" class="sapMTableContentMargin" />
                             <!-- File Type -->
                             <ObjectAttribute id="fileTypeCell" text="{main>Type}" tooltip="{i18n>fileTypeTxt}" class="sapMTableContentMargin" />                            
                             <!-- Action buttons, placed inside 1 HBox, to get good/better looking right alignment -->

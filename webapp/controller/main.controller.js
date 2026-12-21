@@ -39,7 +39,9 @@ sap.ui.define([
                     fileProcessTypeFilterList: [],
                     fileProcessTypeTableFilter: [],
                     fileTypeFilterList: [],
-                    fileTypeTableFilter: []
+                    fileTypeTableFilter: [],
+                    fileModeFilterList: [],
+                    fileModeTableFilter: []
                 });
                 // Set main model using BaseController       
                 this.setModel(this._MainModel, "main");
@@ -111,7 +113,14 @@ sap.ui.define([
                 // filter binding
                 var l = this.getView().byId("FilesTable").getBinding("items");
                 if (sValue) {
-                    aFilter.push(new Filter("FileName", FilterOperator.Contains, sValue));
+                    // search in the displayed name and in the mode
+                    aFilter.push(new Filter({
+                        filters: [
+                            new Filter("DisplayName", FilterOperator.Contains, sValue),
+                            new Filter("Mode", FilterOperator.Contains, sValue)
+                        ],
+                        and: false
+                    }));
                     l.filter(aFilter);
                 }else{
                     l.filter([]);
@@ -205,7 +214,6 @@ sap.ui.define([
 
                 var l = this.getView().byId("FilesTable").getBinding("items");
                 if (selectedItems === undefined || selectedItems.length === 0) {
-                    l.filter([]);
                     this._MainModel.setProperty("/fileProcessTypeTableFilter", []);
                 } else {
                     var aFilter = [];
@@ -216,10 +224,10 @@ sap.ui.define([
                             aFilter.push(new Filter("ProcessType", FilterOperator.EQ, selectedItems[i]));
                         }
                     }
-                    l.filter(aFilter);
                     this._MainModel.setProperty("/fileProcessTypeTableFilter", aFilter);
 
                 }
+                this._applyTableFilters();
             },
             onTypeComboBox: function (m) {
                 var o = m.getSource(),
@@ -227,7 +235,6 @@ sap.ui.define([
 
                 var l = this.getView().byId("FilesTable").getBinding("items");
                 if (selectedItems === undefined || selectedItems.length === 0) {
-                    l.filter([]);
                     this._MainModel.setProperty("/fileTypeTableFilter", []);
                 } else {
                     var aFilter = [];
@@ -238,11 +245,31 @@ sap.ui.define([
                             aFilter.push(new Filter("Type", FilterOperator.EQ, selectedItems[i]));
                         }
                     }
-                    l.filter(aFilter);
                     this._MainModel.setProperty("/fileTypeTableFilter", aFilter);
 
                 }
-            },            
+                this._applyTableFilters();
+            },
+            onModeComboBox: function (m) {
+                var aSelected = m.getSource().getSelectedKeys() || [];
+                var aFilter = aSelected.map(function (sKey) {
+                    return new Filter("Mode", FilterOperator.EQ, sKey);
+                });
+                this._MainModel.setProperty("/fileModeTableFilter", aFilter);
+                this._applyTableFilters();
+            },
+            // Combine the filters of the 3 combo boxes: OR inside one combo box, AND between combo boxes
+            _applyTableFilters: function () {
+                var l = this.getView().byId("FilesTable").getBinding("items");
+                var aAll = [];
+                ["/fileProcessTypeTableFilter", "/fileTypeTableFilter", "/fileModeTableFilter"].forEach(function (sPath) {
+                    var aGroup = this._MainModel.getProperty(sPath);
+                    if (aGroup && aGroup.length > 0) {
+                        aAll.push(new Filter({ filters: aGroup, and: false }));
+                    }
+                }.bind(this));
+                l.filter(aAll);
+            },
             readFileList: function (defaultStartDate) {
                 return new Promise(function (resolve, reject) {
                     this.oODataModel.read("/FileSet", {
@@ -251,9 +278,17 @@ sap.ui.define([
                         ],
                         success: function (r) {
                             var aList = r.results;
+                            // FileName comes as "<MODE>~<name>" (e.g. PRD~REPORT.XLS); legacy files have no prefix.
+                            // FileName is kept untouched for the OData calls (download / delete).
+                            aList.forEach(function (oFile) {
+                                var iSep = oFile.FileName.indexOf("~");
+                                oFile.Mode = iSep > 0 ? oFile.FileName.substring(0, iSep) : "";
+                                oFile.DisplayName = iSep > 0 ? oFile.FileName.substring(iSep + 1) : oFile.FileName;
+                            });
                             this._MainModel.setProperty("/FilesTableItems", aList);
                             this.setFileProcessTypeFilterList(aList);
                             this.setFileTypeFilterList(aList);
+                            this.setFileModeFilterList(aList);
                             this._MainModel.setProperty("/isFilesTableLoading", false);
                             resolve(r);
                         }.bind(this),
@@ -294,6 +329,18 @@ sap.ui.define([
                 }
                 //Set file Process Type list  with unique Type property values
                 this._MainModel.setProperty("/fileTypeFilterList", K);
-            },            
+            },
+            setFileModeFilterList: function (L) {
+                // unique, non-empty modes (legacy files without mode are not listed)
+                var K = [],
+                    flags = {};
+                (L || []).forEach(function (oFile) {
+                    if (oFile.Mode && !flags[oFile.Mode]) {
+                        flags[oFile.Mode] = true;
+                        K.push({ Mode: oFile.Mode });
+                    }
+                });
+                this._MainModel.setProperty("/fileModeFilterList", K);
+            },
         });
     });
