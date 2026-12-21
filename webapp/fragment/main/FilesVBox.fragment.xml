@@ -2,43 +2,48 @@
     <VBox renderType="Div" class="sapUiResponsiveMargin">
 <!--         <MessageStrip text="{i18n>mainMessage1}" type="Success" showIcon="false" class="sapUiTinyMargin" /> -->
         <Panel id="mainPanel" expandable="true" expanded="true" headerText="{i18n>mainTabTitle}" width="auto" expand="onMainPanelExpand" busy="{= ${main>/busy}}">
-            <!-- Filters: wrap on several lines so that every filter (and the date) stays visible -->
-            <FlexBox wrap="Wrap" alignItems="Center" class="sapUiTinyMarginBottom">
+            <!-- Filters: each label+field is a group; groups are spread over the whole line (equal gaps, no contact).
+                 The bar wraps on several lines on a narrow screen. -->
+            <FlexBox wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween" class="sapUiTinyMarginBottom">
                 <!-- Process type(s) selection -->
-                <Label id="processTypeComboBoxLabel" labelFor="processTypeComboBox" text="{i18n>searchProcessTypeTxt}" tooltip="{i18n>searchProcessTypeTxt}" visible="{= ${main>/FilesTableItems}.length > 0 ? true : false}" class="sapUiSmallMarginEnd"/>
-                <MultiComboBox id="processTypeComboBox" tooltip="{i18n>searchProcessTypeTxt}" placeholder="{i18n>select}" width="14rem" selectionChange="onProcessTypeComboBox"
-                    items="{main>/fileProcessTypeFilterList}" busy="{= ${main>/isFilesTableLoading}}" visible="{= ${main>/FilesTableItems}.length > 0 ? true : false}" class="sapUiMediumMarginEnd">
-                    <items>
-                        <core:Item key="{main>ProcessType}" text="{main>ProcessType}" />
-                    </items>
-                </MultiComboBox>
-                <!-- File type(s) selection (hidden on purpose) -->
-                <Label id="fileTypeComboBoxLabel" labelFor="fileTypeComboBox" text="{i18n>searchFileTypeTxt}" tooltip="{i18n>searchFileTypeTxt}" visible="false" class="sapUiSmallMarginEnd"/>
-                <MultiComboBox id="fileTypeComboBox" tooltip="{i18n>searchFileTypeTxt}" placeholder="{i18n>select}" width="10rem" selectionChange="onTypeComboBox"
-                    items="{main>/fileTypeFilterList}" busy="{= ${main>/isFilesTableLoading}}" visible="false" class="sapUiMediumMarginEnd">
-                    <items>
-                        <core:Item key="{main>Type}" text="{main>Type}" />
-                    </items>
-                </MultiComboBox>
-                <!-- Mode selection (TPY / PRD / POST) -->
-                <Label id="modeComboBoxLabel" labelFor="modeComboBox" text="{i18n>fileModeTxt}" tooltip="{i18n>fileModeTxt}" visible="{= ${main>/FilesTableItems}.length > 0 ? true : false}" class="sapUiSmallMarginEnd"/>
-                <MultiComboBox id="modeComboBox" tooltip="{i18n>fileModeTxt}" placeholder="{i18n>select}" width="9rem" selectionChange="onModeComboBox"
-                    items="{main>/fileModeFilterList}" busy="{= ${main>/isFilesTableLoading}}" visible="{= ${main>/FilesTableItems}.length > 0 ? true : false}" class="sapUiMediumMarginEnd">
-                    <items>
-                        <core:Item key="{main>Mode}" text="{main>Mode}" />
-                    </items>
-                </MultiComboBox>
-                <!-- File name search field -->
-                <SearchField width="16rem" placeholder="{i18n>fileNameTxt}" liveChange="onSearchFile" class="sapUiMediumMarginEnd"/>
-                <!-- Flexible spacer: pushes the date and the refresh button to the right -->
-                <HBox>
-                    <layoutData><FlexItemData growFactor="1"/></layoutData>
+                <HBox alignItems="Center" class="sapUiTinyMarginEnd">
+                    <Label id="processTypeComboBoxLabel" labelFor="processTypeComboBox" text="{i18n>searchProcessTypeTxt}" tooltip="{i18n>searchProcessTypeTxt}" visible="{= ${main>/FilesTableItems}.length > 0 ? true : false}" class="sapUiSmallMarginEnd"/>
+                    <MultiComboBox id="processTypeComboBox" tooltip="{i18n>searchProcessTypeTxt}" placeholder="{i18n>select}" width="15rem" selectionChange="onProcessTypeComboBox"
+                        items="{main>/fileProcessTypeFilterList}" busy="{= ${main>/isFilesTableLoading}}" visible="{= ${main>/FilesTableItems}.length > 0 ? true : false}">
+                        <items>
+                            <core:Item key="{main>ProcessType}" text="{main>ProcessType}" />
+                        </items>
+                    </MultiComboBox>
                 </HBox>
+                <!-- File type(s) selection (hidden on purpose) -->
+                <HBox alignItems="Center" visible="false">
+                    <Label id="fileTypeComboBoxLabel" labelFor="fileTypeComboBox" text="{i18n>searchFileTypeTxt}" tooltip="{i18n>searchFileTypeTxt}" visible="false" class="sapUiSmallMarginEnd"/>
+                    <MultiComboBox id="fileTypeComboBox" tooltip="{i18n>searchFileTypeTxt}" placeholder="{i18n>select}" width="10rem" selectionChange="onTypeComboBox"
+                        items="{main>/fileTypeFilterList}" busy="{= ${main>/isFilesTableLoading}}" visible="false">
+                        <items>
+                            <core:Item key="{main>Type}" text="{main>Type}" />
+                        </items>
+                    </MultiComboBox>
+                </HBox>
+                <!-- Mode selection (TPY / PRD / POST) -->
+                <HBox alignItems="Center" class="sapUiTinyMarginEnd">
+                    <Label id="modeComboBoxLabel" labelFor="modeComboBox" text="{i18n>fileModeTxt}" tooltip="{i18n>fileModeTxt}" visible="{= ${main>/FilesTableItems}.length > 0 ? true : false}" class="sapUiSmallMarginEnd"/>
+                    <MultiComboBox id="modeComboBox" tooltip="{i18n>fileModeTxt}" placeholder="{i18n>select}" width="10rem" selectionChange="onModeComboBox"
+                        items="{main>/fileModeFilterList}" busy="{= ${main>/isFilesTableLoading}}" visible="{= ${main>/FilesTableItems}.length > 0 ? true : false}">
+                        <items>
+                            <core:Item key="{main>Mode}" text="{main>Mode}" />
+                        </items>
+                    </MultiComboBox>
+                </HBox>
+                <!-- File name search field -->
+                <SearchField width="15rem" placeholder="{i18n>fileNameTxt}" liveChange="onSearchFile" class="sapUiTinyMarginEnd"/>
                 <!-- Show files as of -->
-                <core:InvisibleText id="mainDatePickerAccLabel" text="{i18n>showFileListFrom}" />
-                <Label labelFor="FilesListDatePicker" text="{i18n>showFrom}" tooltip="{i18n>showFrom}" class="sapUiSmallMarginEnd"/>
-                <DatePicker id="FilesListDatePicker" width="10rem" dateValue="{main>/defaultStartDate}" change="onDateChangedFileList" tooltip="{i18n>showFileListFrom}"
-                    busyIndicatorDelay="0" ariaLabelledBy="DatePickerAccLabel" class="sapUiMediumMarginEnd"/>
+                <HBox alignItems="Center" class="sapUiTinyMarginEnd">
+                    <core:InvisibleText id="mainDatePickerAccLabel" text="{i18n>showFileListFrom}" />
+                    <Label labelFor="FilesListDatePicker" text="{i18n>showFrom}" tooltip="{i18n>showFrom}" class="sapUiSmallMarginEnd"/>
+                    <DatePicker id="FilesListDatePicker" width="10rem" dateValue="{main>/defaultStartDate}" change="onDateChangedFileList" tooltip="{i18n>showFileListFrom}"
+                        busyIndicatorDelay="0" ariaLabelledBy="DatePickerAccLabel"/>
+                </HBox>
                 <!-- Refresh the file list (global busy) -->
                 <Button id="refreshBtn" icon="sap-icon://refresh" press="onRefreshPress" type="Transparent" tooltip="{i18n>refreshTxt}" enabled="{= !${main>/busy}}"/>
             </FlexBox>
