@@ -250,7 +250,9 @@ sap.ui.define([
                 var oView = this.getView();
                 oView.byId("processTypeComboBox").setSelectedKeys([]);
                 oView.byId("fileTypeComboBox").setSelectedKeys([]);
-                oView.byId("modeSegmented").setSelectedKey("ALL");
+                ["TPY", "PRD", "POST"].forEach(function (sMode) {
+                    oView.byId("mode" + sMode + "Btn").setPressed(false);
+                });
                 oView.byId("searchField").setValue("");
                 this._MainModel.setProperty("/fileProcessTypeTableFilter", []);
                 this._MainModel.setProperty("/fileTypeTableFilter", []);
@@ -300,10 +302,15 @@ sap.ui.define([
                 }
                 this._applyTableFilters();
             },
-            onModeChange: function (oEvent) {
-                var sKey = oEvent.getSource().getSelectedKey();
-                this._MainModel.setProperty("/fileModeTableFilter",
-                    sKey && sKey !== "ALL" ? [new Filter("Mode", FilterOperator.EQ, sKey)] : []);
+            // The legend buttons are the mode filter: every pressed button is a mode to keep (none pressed = all modes)
+            onModeToggle: function () {
+                var oView = this.getView();
+                var aFilter = ["TPY", "PRD", "POST"].filter(function (sMode) {
+                    return oView.byId("mode" + sMode + "Btn").getPressed();
+                }).map(function (sMode) {
+                    return new Filter("Mode", FilterOperator.EQ, sMode);
+                });
+                this._MainModel.setProperty("/fileModeTableFilter", aFilter);
                 this._applyTableFilters();
             },
             // Combine the filters: OR inside one filter group, AND between the groups (+ file name search)

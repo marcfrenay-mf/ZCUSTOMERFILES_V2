@@ -37,18 +37,6 @@
                         </items>
                     </MultiComboBox>
                 </HBox>
-                <!-- Mode selection: All / TPY / PRD / POST -->
-                <HBox alignItems="Center" class="sapUiTinyMarginEnd">
-                    <Label id="modeLabel" labelFor="modeSegmented" text="{i18n>fileModeTxt}" tooltip="{i18n>fileModeTxt}" visible="{= ${main>/FilesTableItems}.length > 0 ? true : false}" class="sapUiSmallMarginEnd"/>
-                    <SegmentedButton id="modeSegmented" selectedKey="ALL" selectionChange="onModeChange" visible="{= ${main>/FilesTableItems}.length > 0 ? true : false}">
-                        <items>
-                            <SegmentedButtonItem key="ALL" text="{i18n>allTxt}"/>
-                            <SegmentedButtonItem key="TPY" text="TPY"/>
-                            <SegmentedButtonItem key="PRD" text="PRD"/>
-                            <SegmentedButtonItem key="POST" text="POST"/>
-                        </items>
-                    </SegmentedButton>
-                </HBox>
                 <!-- File name search field -->
                 <SearchField id="searchField" width="15rem" placeholder="{i18n>fileNameTxt}" liveChange="onSearchFile" class="sapUiTinyMarginEnd"/>
                 <!-- Show files as of -->
@@ -65,6 +53,14 @@
                     <Button id="refreshBtn" icon="sap-icon://refresh" press="onRefreshPress" type="Transparent" tooltip="{i18n>refreshTxt}" enabled="{= !${main>/busy}}"/>
                 </HBox>
             </FlexBox>
+            <!-- Legend of the modes = filter: click a mode to show only its files (several modes can be combined) -->
+            <HBox wrap="Wrap" alignItems="Center" class="filesLegend sapUiSmallMarginBottom">
+                <core:Icon src="sap-icon://filter" color="#5B738B" class="filesLegendIcon"/>
+                <Text text="{i18n>legendTxt}" class="filesLegendTitle"/>
+                <ToggleButton id="modeTPYBtn" text="TPY  =  {i18n>modeTpyTxt}" type="Transparent" press="onModeToggle" tooltip="{i18n>legendFilterTxt}" class="filesLegendBtn filesLegendTpy"/>
+                <ToggleButton id="modePRDBtn" text="PRD  =  {i18n>modePrdTxt}" type="Transparent" press="onModeToggle" tooltip="{i18n>legendFilterTxt}" class="filesLegendBtn filesLegendPrd"/>
+                <ToggleButton id="modePOSTBtn" text="POST  =  {i18n>modePostTxt}" type="Transparent" press="onModeToggle" tooltip="{i18n>legendFilterTxt}" class="filesLegendBtn filesLegendPost"/>
+            </HBox>
             <!-- File list table: multi selection (download of several files), sortable headers -->
             <Table id="FilesTable" mode="MultiSelect" selectionChange="onSelectionChange" updateFinished="onTableUpdateFinished"
                 fixedLayout="true" inset="false" items="{main>/FilesTableItems}" noDataText="{i18n>noFileDataTable}" busy="{= ${main>/isFilesTableLoading}}"
