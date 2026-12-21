@@ -1,7 +1,19 @@
 <core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
     <VBox renderType="Div" class="sapUiResponsiveMargin">
-<!--         <MessageStrip text="{i18n>mainMessage1}" type="Success" showIcon="false" class="sapUiTinyMargin" /> -->
-        <Panel id="mainPanel" expandable="true" expanded="true" headerText="{i18n>mainTabTitle}" width="auto" expand="onMainPanelExpand" busy="{= ${main>/busy}}">
+        <Panel id="mainPanel" expandable="false" width="auto" busy="{= ${main>/busy}}">
+            <headerToolbar>
+                <OverflowToolbar>
+                    <!-- Title with an icon and a badge showing the number of files currently displayed -->
+                    <core:Icon src="sap-icon://documents" color="#0070F2" size="1.25rem" class="sapUiTinyMarginEnd"/>
+                    <Title text="{i18n>mainTabTitle}" titleStyle="H4"/>
+                    <ObjectStatus text="{main>/visibleCount}" state="Indication05" inverted="true" tooltip="{i18n>filesCountTxt}" class="sapUiTinyMarginBegin"/>
+                    <ToolbarSpacer/>
+                    <!-- Download all the selected files -->
+                    <Button id="downloadSelectionBtn" icon="sap-icon://download" text="{= ${i18n>downloadSelectionTxt} + ' (' + ${main>/selectedCount} + ')' }" type="Emphasized"
+                        press="onDownloadSelection" enabled="{= ${main>/selectedCount} > 0 }"/>
+                </OverflowToolbar>
+            </headerToolbar>
+            <content>
             <!-- Filters: each label+field is a group; groups are spread over the whole line (equal gaps, no contact).
                  The bar wraps on several lines on a narrow screen. -->
             <FlexBox wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween" class="sapUiTinyMarginBottom">
@@ -25,18 +37,20 @@
                         </items>
                     </MultiComboBox>
                 </HBox>
-                <!-- Mode selection (TPY / PRD / POST) -->
+                <!-- Mode selection: All / TPY / PRD / POST -->
                 <HBox alignItems="Center" class="sapUiTinyMarginEnd">
-                    <Label id="modeComboBoxLabel" labelFor="modeComboBox" text="{i18n>fileModeTxt}" tooltip="{i18n>fileModeTxt}" visible="{= ${main>/FilesTableItems}.length > 0 ? true : false}" class="sapUiSmallMarginEnd"/>
-                    <MultiComboBox id="modeComboBox" tooltip="{i18n>fileModeTxt}" placeholder="{i18n>select}" width="10rem" selectionChange="onModeComboBox"
-                        items="{main>/fileModeFilterList}" busy="{= ${main>/isFilesTableLoading}}" visible="{= ${main>/FilesTableItems}.length > 0 ? true : false}">
+                    <Label id="modeLabel" labelFor="modeSegmented" text="{i18n>fileModeTxt}" tooltip="{i18n>fileModeTxt}" visible="{= ${main>/FilesTableItems}.length > 0 ? true : false}" class="sapUiSmallMarginEnd"/>
+                    <SegmentedButton id="modeSegmented" selectedKey="ALL" selectionChange="onModeChange" visible="{= ${main>/FilesTableItems}.length > 0 ? true : false}">
                         <items>
-                            <core:Item key="{main>Mode}" text="{main>Mode}" />
+                            <SegmentedButtonItem key="ALL" text="{i18n>allTxt}"/>
+                            <SegmentedButtonItem key="TPY" text="TPY"/>
+                            <SegmentedButtonItem key="PRD" text="PRD"/>
+                            <SegmentedButtonItem key="POST" text="POST"/>
                         </items>
-                    </MultiComboBox>
+                    </SegmentedButton>
                 </HBox>
                 <!-- File name search field -->
-                <SearchField width="15rem" placeholder="{i18n>fileNameTxt}" liveChange="onSearchFile" class="sapUiTinyMarginEnd"/>
+                <SearchField id="searchField" width="15rem" placeholder="{i18n>fileNameTxt}" liveChange="onSearchFile" class="sapUiTinyMarginEnd"/>
                 <!-- Show files as of -->
                 <HBox alignItems="Center" class="sapUiTinyMarginEnd">
                     <core:InvisibleText id="mainDatePickerAccLabel" text="{i18n>showFileListFrom}" />
@@ -44,59 +58,82 @@
                     <DatePicker id="FilesListDatePicker" width="10rem" dateValue="{main>/defaultStartDate}" change="onDateChangedFileList" tooltip="{i18n>showFileListFrom}"
                         busyIndicatorDelay="0" ariaLabelledBy="DatePickerAccLabel"/>
                 </HBox>
-                <!-- Refresh the file list (global busy) -->
-                <Button id="refreshBtn" icon="sap-icon://refresh" press="onRefreshPress" type="Transparent" tooltip="{i18n>refreshTxt}" enabled="{= !${main>/busy}}"/>
+                <HBox alignItems="Center">
+                    <!-- Reset all the filters -->
+                    <Button id="resetFiltersBtn" icon="sap-icon://clear-filter" press="onResetFilters" type="Transparent" tooltip="{i18n>resetFiltersTxt}"/>
+                    <!-- Refresh the file list (global busy) -->
+                    <Button id="refreshBtn" icon="sap-icon://refresh" press="onRefreshPress" type="Transparent" tooltip="{i18n>refreshTxt}" enabled="{= !${main>/busy}}"/>
+                </HBox>
             </FlexBox>
-            <!-- File list table -->
-            <Table id="FilesTable" fixedLayout="true" inset="false" items="{main>/FilesTableItems}" noDataText="{i18n>noFileDataTable}" busy="{= ${main>/isFilesTableLoading}}"
-                growing="true" growingThreshold="50" growingScrollToLoad="false" visible="true" includeItemInSelection="true" class="sapUiTinyMarginTop sapUiTinyMarginEnd">
+            <!-- File list table: multi selection (download of several files), sortable headers -->
+            <Table id="FilesTable" mode="MultiSelect" selectionChange="onSelectionChange" updateFinished="onTableUpdateFinished"
+                fixedLayout="true" inset="false" items="{main>/FilesTableItems}" noDataText="{i18n>noFileDataTable}" busy="{= ${main>/isFilesTableLoading}}"
+                growing="true" growingThreshold="50" growingScrollToLoad="false" visible="true" class="sapUiTinyMarginTop sapUiTinyMarginEnd">
                 <columns>
                     <!-- Process Type -->
-                    <Column id="fileProcessTypeCol" width="25%">
-                        <Text id="fileProcessTypeTxt" text="{i18n>fileProcessTypeTxt}" tooltip="{i18n>fileProcessTypeTxt}"/>
+                    <Column id="fileProcessTypeCol" width="18%" minScreenWidth="Tablet" demandPopin="true">
+                        <Button text="{i18n>fileProcessTypeTxt}" tooltip="{i18n>sortTxt}" type="Transparent" class="filesSortBtn" iconFirst="false" icon="{= ${main>/sortPath} === 'ProcessType' ? (${main>/sortDesc} ? 'sap-icon://sort-descending' : 'sap-icon://sort-ascending') : '' }" press="onSortColumn">
+                            <customData><core:CustomData key="sortPath" value="ProcessType"/></customData>
+                        </Button>
                     </Column>
                     <!-- Payroll Period -->
-                    <Column id="pyPeriodCol" width="12%">
-                        <Text id="pyPeriodTxt" text="{i18n>pyPeriodTxt}" tooltip="{i18n>pyPeriodTxt}"/>
-                    </Column>                    
-                    <!-- Start Date -->
-                    <Column id="DateCol"  width="15%" minScreenWidth="Desktop" demandPopin="true" popinDisplay="{= ${device>/system/phone} ? 'WithoutHeader' : 'Block'}" hAlign="{= ${device>/system/phone} ? 'End' : 'Begin'}">
-                        <Text id="dateTxt" text="{i18n>dateTxt}" tooltip="{i18n>dateTxt}"/>
+                    <Column id="pyPeriodCol" width="11%" minScreenWidth="Tablet" demandPopin="true">
+                        <Button text="{i18n>pyPeriodTxt}" tooltip="{i18n>sortTxt}" type="Transparent" class="filesSortBtn" iconFirst="false" icon="{= ${main>/sortPath} === 'PyPeriod' ? (${main>/sortDesc} ? 'sap-icon://sort-descending' : 'sap-icon://sort-ascending') : '' }" press="onSortColumn">
+                            <customData><core:CustomData key="sortPath" value="PyPeriod"/></customData>
+                        </Button>
+                    </Column>
+                    <!-- Last change -->
+                    <Column id="DateCol" width="14%" minScreenWidth="Desktop" demandPopin="true" popinDisplay="{= ${device>/system/phone} ? 'WithoutHeader' : 'Block'}">
+                        <Button text="{i18n>dateTxt}" tooltip="{i18n>sortTxt}" type="Transparent" class="filesSortBtn" iconFirst="false" icon="{= ${main>/sortPath} === 'StartDate' ? (${main>/sortDesc} ? 'sap-icon://sort-descending' : 'sap-icon://sort-ascending') : '' }" press="onSortColumn">
+                            <customData><core:CustomData key="sortPath" value="StartDate"/></customData>
+                        </Button>
                     </Column>
                     <!-- File Name -->
                     <Column id="fileNameCol">
-                        <Text id="fileNameTxt" text="{i18n>fileNameTxt}" tooltip="{i18n>fileNameTxt}"/>
-                    </Column>    
+                        <Button text="{i18n>fileNameTxt}" tooltip="{i18n>sortTxt}" type="Transparent" class="filesSortBtn" iconFirst="false" icon="{= ${main>/sortPath} === 'DisplayName' ? (${main>/sortDesc} ? 'sap-icon://sort-descending' : 'sap-icon://sort-ascending') : '' }" press="onSortColumn">
+                            <customData><core:CustomData key="sortPath" value="DisplayName"/></customData>
+                        </Button>
+                    </Column>
                     <!-- Mode (TPY / PRD / POST) -->
                     <Column id="fileModeCol" width="8%">
-                        <Text id="fileModeTxt" text="{i18n>fileModeTxt}" tooltip="{i18n>fileModeTxt}"/>
+                        <Button text="{i18n>fileModeTxt}" tooltip="{i18n>sortTxt}" type="Transparent" class="filesSortBtn" iconFirst="false" icon="{= ${main>/sortPath} === 'Mode' ? (${main>/sortDesc} ? 'sap-icon://sort-descending' : 'sap-icon://sort-ascending') : '' }" press="onSortColumn">
+                            <customData><core:CustomData key="sortPath" value="Mode"/></customData>
+                        </Button>
+                    </Column>
+                    <!-- File size -->
+                    <Column id="fileSizeCol" width="8%" minScreenWidth="Desktop" demandPopin="true" hAlign="End">
+                        <Button text="{i18n>sizeTxt}" tooltip="{i18n>sortTxt}" type="Transparent" class="filesSortBtn" iconFirst="false" icon="{= ${main>/sortPath} === 'SizeNum' ? (${main>/sortDesc} ? 'sap-icon://sort-descending' : 'sap-icon://sort-ascending') : '' }" press="onSortColumn">
+                            <customData><core:CustomData key="sortPath" value="SizeNum"/></customData>
+                        </Button>
                     </Column>
                     <!-- File Type -->
-                    <Column id="fileTypeCol" width="10%">
-                        <Text id="fileTypeTxt" text="{i18n>fileTypeTxt}" tooltip="{i18n>fileTypeTxt}"/>
-                    </Column>                           
+                    <Column id="fileTypeCol" width="9%">
+                        <Button text="{i18n>fileTypeTxt}" tooltip="{i18n>sortTxt}" type="Transparent" class="filesSortBtn" iconFirst="false" icon="{= ${main>/sortPath} === 'Type' ? (${main>/sortDesc} ? 'sap-icon://sort-descending' : 'sap-icon://sort-ascending') : '' }" press="onSortColumn">
+                            <customData><core:CustomData key="sortPath" value="Type"/></customData>
+                        </Button>
+                    </Column>
                     <!-- Column for action buttons -->
-                    <Column id="_IDGenColumn" minScreenWidth="Tablet"  demandPopin="true" width="7%"/>
+                    <Column id="_IDGenColumn" minScreenWidth="Tablet" demandPopin="true" width="7%"/>
                 </columns>
                 <items>
-                    <ColumnListItem type="Inactive" id="FileColumnListItem" press="onFileItemPressed">
+                    <ColumnListItem type="Inactive" id="FileColumnListItem">
                         <cells>
                             <!-- Process type -->
                             <ObjectAttribute id="fileProcessTypeCell" text="{main>ProcessType}" tooltip="{i18n>fileProcessTypeTxt}" class="sapMTableContentMargin" />
                             <!-- Payroll Period -->
-                            <ObjectAttribute id="pyPeriodCell" text="{main>PyPeriod}" tooltip="{i18n>pyPeriodTxt}" class="sapMTableContentMargin" />                            
-                            <!-- Date only-->
-       <!--                      <ObjectAttribute id="dateCell" tooltip="{i18n>dateTxt}" 
-                                text="{parts:[ {path:'main>StartDate', type: 'sap.ui.model.odata.type.DateTime',  formatOptions: { style: 'medium' }, constraints: { displayFormat : 'Date' }}], formatter:'.formatter.formatDate'}" class="sapMTableContentMargin"/>  -->                         
-                            <!-- Date and Time-->
-                            <ObjectAttribute id="dateCell" tooltip="{i18n>dateTxt}" 
-                                text="{parts:[ {path:'main>StartDate', type: 'sap.ui.model.odata.type.DateTime',  formatOptions: { pattern: 'yyyy/MM/dd HH:mm:ss' }}]}" class="sapMTableContentMargin"/> 
+                            <ObjectAttribute id="pyPeriodCell" text="{main>PyPeriod}" tooltip="{i18n>pyPeriodTxt}" class="sapMTableContentMargin" />
+                            <!-- Last change: relative (Today / Yesterday HH:mm), full date in the tooltip -->
+                            <ObjectAttribute id="dateCell" class="sapMTableContentMargin"
+                                text="{parts:[{path:'main>StartDate'},{path:'i18n>todayTxt'},{path:'i18n>yesterdayTxt'}], formatter:'.formatter.formatRelativeDate'}"
+                                tooltip="{path:'main>StartDate', formatter:'.formatter.formatFullDate'}" />
                             <!-- File Name -->
-                            <ObjectAttribute id="fileNameCell" text="{main>DisplayName}" tooltip="{i18n>fileNameTxt}" class="sapMTableContentMargin" />
-                            <!-- Mode -->
-                            <ObjectAttribute id="fileModeCell" text="{main>Mode}" tooltip="{i18n>fileModeTxt}" class="sapMTableContentMargin" />
-                            <!-- File Type -->
-                            <ObjectAttribute id="fileTypeCell" text="{main>Type}" tooltip="{i18n>fileTypeTxt}" class="sapMTableContentMargin" />                            
+                            <ObjectAttribute id="fileNameCell" text="{main>DisplayName}" tooltip="{main>DisplayName}" class="sapMTableContentMargin" />
+                            <!-- Mode as a coloured badge -->
+                            <ObjectStatus id="fileModeCell" text="{main>Mode}" state="{path:'main>Mode', formatter:'.formatter.modeState'}" tooltip="{i18n>fileModeTxt}" />
+                            <!-- Size -->
+                            <ObjectAttribute id="fileSizeCell" text="{path:'main>Size', formatter:'.formatter.formatSize'}" tooltip="{i18n>sizeTxt}" class="sapMTableContentMargin" />
+                            <!-- File Type: icon + extension -->
+                            <ObjectStatus id="fileTypeCell" text="{main>Type}" icon="{path:'main>Type', formatter:'.formatter.fileIcon'}" tooltip="{i18n>fileTypeTxt}" />
                             <!-- Action buttons, placed inside 1 HBox, to get good/better looking right alignment -->
                             <HBox id="_IDGenHBox" alignItems="Center" justifyContent="End">
                                 <Button id="downloadBtn" icon="sap-icon://download" press="onDownloadPress" type="Transparent" tooltip="{i18n>downloadTxt}" />
@@ -106,6 +143,7 @@
                     </ColumnListItem>
                 </items>
             </Table>
+            </content>
         </Panel>
     </VBox>
 </core:FragmentDefinition>

@@ -12,16 +12,20 @@ sap.ui.define([
     "sap/m/MessageBox",
     "sap/m/MessagePopover",
     "sap/m/MessagePopoverItem",
-    "sap/base/util/merge"
+    "sap/base/util/merge",
+    "sap/ui/model/Sorter"
 ],
     /**
      * @param {typeof sap.ui.core.mvc.Controller} Controller
      */
     function (BaseController, JSONModel, Fragment, CoreLibrary, syncStyleClass, Filter, FilterOperator, d, formatter,
-        MessageToast, MessageBox, MessagePopover, MessagePopoverItem, merge) {
+        MessageToast, MessageBox, MessagePopover, MessagePopoverItem, merge, Sorter) {
         "use strict";
 
         return BaseController.extend("pcc.custfiles.zcustomerfilesv2.controller.main", {
+            // formatters used by the fragment (formatter:'.formatter.xxx')
+            formatter: formatter,
+
             onInit: function () {
 
                 this.sEmployeeNumber = null; //Selected EmployeeNumber
@@ -41,7 +45,12 @@ sap.ui.define([
                     fileTypeFilterList: [],
                     fileTypeTableFilter: [],
                     fileModeFilterList: [],
-                    fileModeTableFilter: []
+                    fileModeTableFilter: [],
+                    visibleCount: 0,
+                    selectedCount: 0,
+                    searchValue: "",
+                    sortPath: "",
+                    sortDesc: false
                 });
                 // Set main model using BaseController       
                 this.setModel(this._MainModel, "main");
@@ -105,56 +114,61 @@ sap.ui.define([
                 }
             },
             onSearchFile: function (oEvent) {
-                var oSource = oEvent.getSource();
-                var sValue = oSource.getValue();
-                // build filter array
-                var aFilter = [];
-
-                // filter binding
-                var l = this.getView().byId("FilesTable").getBinding("items");
-                if (sValue) {
-                    // search in the displayed name and in the mode
-                    aFilter.push(new Filter({
-                        filters: [
-                            new Filter("DisplayName", FilterOperator.Contains, sValue),
-                            new Filter("Mode", FilterOperator.Contains, sValue)
-                        ],
-                        and: false
-                    }));
-                    l.filter(aFilter);
-                }else{
-                    l.filter([]);
-                }
+                this._MainModel.setProperty("/searchValue", oEvent.getSource().getValue());
+                this._applyTableFilters();
             },
             onDeletePress: function (oEvent) {
                 var oSource = oEvent.getSource().getBindingContext("main");
                 var oFile = oSource.getModel().getProperty(oSource.getPath());
+                var oBundle = this.getResourceBundle();
+                // ask for a confirmation before deleting
+                MessageBox.confirm(oBundle.getText("confirmDeleteText", [oFile.DisplayName]), {
+                    title: oBundle.getText("confirmDeleteTitle"),
+                    actions: [MessageBox.Action.DELETE, MessageBox.Action.CANCEL],
+                    emphasizedAction: MessageBox.Action.DELETE,
+                    onClose: function (sAction) {
+                        if (sAction === MessageBox.Action.DELETE) {
+                            this._deleteFile(oFile);
+                        }
+                    }.bind(this)
+                });
+            },
+
+            _deleteFile: function (oFile) {
                 this._MainModel.setProperty("/isFilesTableLoading", true);
                 try {
                     this.oODataModel.read("/FileDeleteSet(FileName='" + oFile.FileName + "',FilePath='" + oFile.FilePath + "')", {
-                        success: function (oResponse) {                            
-                            this.getFilesList();      
-                            this._MainModel.setProperty("/isFilesTableLoading", false);                      
+                        success: function (oResponse) {
+                            this.getFilesList();
+                            this._MainModel.setProperty("/isFilesTableLoading", false);
                         }.bind(this),
                         error: function (oError) {
-                            // something went wrong
-                            // show error message
-                            MessageBox.error(this.getResourceBundle().getText("errorMessageUnableToDeleteFile"), oError);
+                            this._MainModel.setProperty("/isFilesTableLoading", false);
+                            MessageBox.error(this.getResourceBundle().getText("errorMessageUnableToDeleteFile"));
                         }.bind(this)
                     });
-
                 } catch (err) {
-                    // something went wrong
-                    // show error message
-                    MessageBox.error(this.getResourceBundle().getText("errorMessageUnableToDeleteFile"), err);
+                    this._MainModel.setProperty("/isFilesTableLoading", false);
+                    MessageBox.error(this.getResourceBundle().getText("errorMessageUnableToDeleteFile"));
                 }
-                
             },
 
             onDownloadPress: function (oEvent) {
                 var oSource = oEvent.getSource().getBindingContext("main");
-                var oFile = oSource.getModel().getProperty(oSource.getPath());
+                this._downloadFile(oSource.getModel().getProperty(oSource.getPath()));
+            },
 
+            // Download all the selected files, one after the other
+            // (the browser may ask to allow multiple downloads / pop-ups)
+            onDownloadSelection: function () {
+                var aItems = this.getView().byId("FilesTable").getSelectedItems();
+                aItems.forEach(function (oItem, i) {
+                    var oFile = oItem.getBindingContext("main").getObject();
+                    setTimeout(this._downloadFile.bind(this, oFile), i * 800);
+                }.bind(this));
+            },
+
+            _downloadFile: function (oFile) {
                 try {
                     this.oODataModel.read("/FileAttachmentSet(FileName='" + oFile.FileName + "',FilePath='" + oFile.FilePath + "')", {
                         success: function (oResponse) {
@@ -174,7 +188,7 @@ sap.ui.define([
                                 var oModel = this.getModel();
                                 if (oModel) {
                                     if (oModel.getMetadataUrl) {
-                                        // the main model has a getter for the URL of the metadata/service 
+                                        // the main model has a getter for the URL of the metadata/service
                                         sDataPath = oModel.getMetadataUrl();
                                     } else if (oModel.sServiceUrl) {
                                         // the main model has a variable for the metadata/service URL
@@ -196,17 +210,53 @@ sap.ui.define([
                             }
                         }.bind(this),
                         error: function (oError) {
-                            // something goes wrong
-                            // show error message
-                            MessageBox.error(this.getResourceBundle().getText("errorMessageUnableToOpenAttachment"), err);
+                            MessageBox.error(this.getResourceBundle().getText("errorMessageUnableToOpenAttachment"));
                         }.bind(this)
                     });
-
                 } catch (err) {
-                    // something goes wrong
-                    // show error message
-                    MessageBox.error(this.getResourceBundle().getText("errorMessageUnableToOpenAttachment"), err);
+                    MessageBox.error(this.getResourceBundle().getText("errorMessageUnableToOpenAttachment"));
                 }
+            },
+
+            // ---- sorting, selection, reset ----
+            onSortColumn: function (oEvent) {
+                var sPath = oEvent.getSource().data("sortPath");
+                var sCurrent = this._MainModel.getProperty("/sortPath");
+                var bDesc = this._MainModel.getProperty("/sortDesc");
+                // same column again: toggle the direction, otherwise ascending
+                this._MainModel.setProperty("/sortDesc", sPath === sCurrent ? !bDesc : false);
+                this._MainModel.setProperty("/sortPath", sPath);
+                this._applySort();
+            },
+            _applySort: function () {
+                var l = this.getView().byId("FilesTable").getBinding("items");
+                var sPath = this._MainModel.getProperty("/sortPath");
+                if (l) {
+                    l.sort(sPath ? new Sorter(sPath, this._MainModel.getProperty("/sortDesc")) : []);
+                }
+            },
+            onSelectionChange: function () {
+                this._updateSelectedCount();
+            },
+            _updateSelectedCount: function () {
+                this._MainModel.setProperty("/selectedCount", this.getView().byId("FilesTable").getSelectedItems().length);
+            },
+            onTableUpdateFinished: function (oEvent) {
+                // number of rows after filtering
+                this._MainModel.setProperty("/visibleCount", oEvent.getParameter("total") || 0);
+                this._updateSelectedCount();
+            },
+            onResetFilters: function () {
+                var oView = this.getView();
+                oView.byId("processTypeComboBox").setSelectedKeys([]);
+                oView.byId("fileTypeComboBox").setSelectedKeys([]);
+                oView.byId("modeSegmented").setSelectedKey("ALL");
+                oView.byId("searchField").setValue("");
+                this._MainModel.setProperty("/fileProcessTypeTableFilter", []);
+                this._MainModel.setProperty("/fileTypeTableFilter", []);
+                this._MainModel.setProperty("/fileModeTableFilter", []);
+                this._MainModel.setProperty("/searchValue", "");
+                this._applyTableFilters();
             },
             onProcessTypeComboBox: function (m) {
                 var o = m.getSource(),
@@ -250,15 +300,13 @@ sap.ui.define([
                 }
                 this._applyTableFilters();
             },
-            onModeComboBox: function (m) {
-                var aSelected = m.getSource().getSelectedKeys() || [];
-                var aFilter = aSelected.map(function (sKey) {
-                    return new Filter("Mode", FilterOperator.EQ, sKey);
-                });
-                this._MainModel.setProperty("/fileModeTableFilter", aFilter);
+            onModeChange: function (oEvent) {
+                var sKey = oEvent.getSource().getSelectedKey();
+                this._MainModel.setProperty("/fileModeTableFilter",
+                    sKey && sKey !== "ALL" ? [new Filter("Mode", FilterOperator.EQ, sKey)] : []);
                 this._applyTableFilters();
             },
-            // Combine the filters of the 3 combo boxes: OR inside one combo box, AND between combo boxes
+            // Combine the filters: OR inside one filter group, AND between the groups (+ file name search)
             _applyTableFilters: function () {
                 var l = this.getView().byId("FilesTable").getBinding("items");
                 var aAll = [];
@@ -268,6 +316,17 @@ sap.ui.define([
                         aAll.push(new Filter({ filters: aGroup, and: false }));
                     }
                 }.bind(this));
+                var sSearch = this._MainModel.getProperty("/searchValue");
+                if (sSearch) {
+                    // search in the displayed name and in the mode
+                    aAll.push(new Filter({
+                        filters: [
+                            new Filter("DisplayName", FilterOperator.Contains, sSearch),
+                            new Filter("Mode", FilterOperator.Contains, sSearch)
+                        ],
+                        and: false
+                    }));
+                }
                 l.filter(aAll);
             },
             readFileList: function (defaultStartDate) {
@@ -287,6 +346,8 @@ sap.ui.define([
                                 // the extension is already shown in the "Type" column
                                 var iDot = sName.lastIndexOf(".");
                                 oFile.DisplayName = iDot > 0 ? sName.substring(0, iDot) : sName;
+                                // numeric size, used to sort the "Size" column
+                                oFile.SizeNum = parseInt(oFile.Size, 10) || 0;
                             });
                             this._MainModel.setProperty("/FilesTableItems", aList);
                             this.setFileProcessTypeFilterList(aList);

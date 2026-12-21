@@ -1,1 +1,20 @@
 /* Enter your custom styles here */
+
+/* Sortable column headers: remove the inner padding of the button so that the
+   title is aligned with the content of the column */
+.filesSortBtn.sapMBtn {
+    min-width: 0;
+}
+.filesSortBtn.sapMBtn .sapMBtnInner,
+.filesSortBtn.sapMBtn.sapMBtnTransparent .sapMBtnInner {
+    padding-left: 0;
+    padding-right: 0;
+    min-width: 0;
+}
+.filesSortBtn.sapMBtn .sapMBtnContent {
+    padding-left: 0;
+    padding-right: 0;
+}
+.filesSortBtn.sapMBtn .sapMBtnIcon {
+    padding-left: 0.25rem;
+}
