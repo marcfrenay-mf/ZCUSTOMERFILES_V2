@@ -283,7 +283,10 @@ sap.ui.define([
                             aList.forEach(function (oFile) {
                                 var iSep = oFile.FileName.indexOf("~");
                                 oFile.Mode = iSep > 0 ? oFile.FileName.substring(0, iSep) : "";
-                                oFile.DisplayName = iSep > 0 ? oFile.FileName.substring(iSep + 1) : oFile.FileName;
+                                var sName = iSep > 0 ? oFile.FileName.substring(iSep + 1) : oFile.FileName;
+                                // the extension is already shown in the "Type" column
+                                var iDot = sName.lastIndexOf(".");
+                                oFile.DisplayName = iDot > 0 ? sName.substring(0, iDot) : sName;
                             });
                             this._MainModel.setProperty("/FilesTableItems", aList);
                             this.setFileProcessTypeFilterList(aList);
