@@ -38,7 +38,8 @@ sap.ui.define([
                     busy: false,
                     isFileListLoading: false,
                     isEmployeeLoading: false,
-                    defaultStartDate: new Date(),
+                    // default: first day of the current month
+                    defaultStartDate: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
                     FilesTableItems: [],
                     fileProcessTypeFilterList: [],
                     fileProcessTypeTableFilter: [],
